@@ -7,7 +7,7 @@ build/
 # Arduino temporary files
 *.elf
 *.hex
-*.bin
+
 *.map
 *.o
 
