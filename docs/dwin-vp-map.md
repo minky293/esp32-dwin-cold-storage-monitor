@@ -8,7 +8,8 @@
 - Controller: T5L / DGUS
 - Communication: UART
 - ESP32 RX: GPIO 16
-- ESP32 TX: GPIO 1
+- ESP32 TX: GPIO 17
+
 
 ### Ui design
 
