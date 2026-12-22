@@ -1,0 +1,27 @@
+﻿# Build outputs
+build/
+.pio/
+.vscode/.browse.c_cpp.db*
+.vscode/ipch/
+
+# Arduino temporary files
+*.elf
+*.hex
+*.bin
+*.map
+*.o
+
+# Private credentials
+secrets.h
+credentials.h
+.env
+
+# Operating system
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files
+*.tmp
+*.log
+*.bak
