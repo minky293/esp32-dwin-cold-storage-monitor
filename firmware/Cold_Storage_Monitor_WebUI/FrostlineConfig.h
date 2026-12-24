@@ -1,0 +1,38 @@
+#pragma once
+namespace frostline {
+constexpr char DEVICE[] = "CS001";
+constexpr char HOST[] = "192.168.100.6";  // DNS name only, matching the broker certificate
+constexpr uint16_t PORT = 8883;
+constexpr char USER[] = "CS001";
+constexpr char PASSWORD[] = "cd0d527c61aded6fe036da9b455d6780b34a19d83a30cb51";
+// Paste the complete ca.pem between the two PEM markers.
+constexpr char CA[] = R"PEM(
+-----BEGIN CERTIFICATE-----
+MIIEJzCCAo+gAwIBAgIULC57wMnV165i4yTkIDi9TtQDGyUwDQYJKoZIhvcNAQEL
+BQAwGzEZMBcGA1UEAwwQRnJvc3RsaW5lIExBTiBDQTAeFw0yNjEyMjMwMzM3Mjha
+Fw0zNjEyMjAwMzM3MjhaMBsxGTAXBgNVBAMMEEZyb3N0bGluZSBMQU4gQ0EwggGi
+MA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDLvLnLOAiCJLTulJJJPqkdWAt8
+PydDvna7lwfCN6VCXZEAL7kiU7A7fPZSwr63s2uPIEHFqOJL+SvbfmXe7UePQvIA
+lBQaW9OilVYJAkKREjiO4V7Ao2V/ImkXeyaeQ1QxFOWN1MnHsCn/PgdL9V1GQ4oW
+0fQjcEFYcWPAUG5OFnKVdNmEbgXtBPcMjuN/prp7ORvMuXkJQfZCzXBTr57Y1f2O
+GxjmsooWK+VKycR0k/R//aaUeWgh2IbX6rZzOCeIdFiNe+mhMOlN1epFWnIEyrhD
+/Vo3klimsiNNe+41Rt86Cpc6wWxN6p58+Vjyf+qKXkbL+1lgCRXsNqfX11vrjdJy
+AcGeLGVWjvj7aXPE3Xgbqyb8jQdaPa6x2WNJYlE9gLCbkcCu9v+KkJ5aPWLwPlHD
+PT72ifMEzEdjWdVLamRJpo5P/Q7mRnkkLn1Mllf5PY9tjE+02NSC6ES5A28qHkZ0
+hSG/rN48UlOaN8Vvcrp3nE6SKtW2MWo+KjHkiAECAwEAAaNjMGEwHQYDVR0OBBYE
+FHmeBX6MV8jViQoraCXg1aiMH7keMB8GA1UdIwQYMBaAFHmeBX6MV8jViQoraCXg
+1aiMH7keMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMA0GCSqGSIb3
+DQEBCwUAA4IBgQAJiyxTePtyuzaEzKcIGFBgre1TSx8ouaChqW2Bf+b9FGcVoI+V
+67wp5gd7ovG2J+jxbCpN2yIgncAbq/di/rkviCrWPJk+bcR04SVpElrdpS76Mvn/
+Fefw78eGMBWcsV0VIlvefUnFRZdOOJ5Me0RkffS+WzHChJ+y5QiX4279Yq6GddYz
+HfqFvpXtdA3yrnsk50BiLijPX4iB69rHLu0At07RXXovwLM1WPBnC0UMmESTVhKU
+C5waf6I8k/G/X79h+vcp6f1xLTrNf4g0HvEhcl2htwkXexN2e858eJev5jrNAYn5
+VmwSg+Y7Xy2At7kPMFYAiM/1vsAY5h6rfxJdLk1ov7xReZtDA04Xu+ibXn0DmfiL
+pWOZS5OF71IkHS9G6exbmYQCBPJDRtsX0uRcA6DlptOL3lRY9QpkFV1QmDuv75nH
+7GN8/2TDttcJebQsBPwc1jscpIanD7wwW6dmnQ1CdfmU+mjoxmKgHsjzded/fX6n
+K65SoOel3Nl7n34=
+-----END CERTIFICATE-----
+)PEM";
+constexpr uint32_t HISTORY_MS = 60000;
+}
+

@@ -31,24 +31,12 @@ const char* DEFAULT_PASS = ""; // Configure Wi-Fi through the portal or Web UI
 // =====================================================
 // 2. MQTT CONFIGURATION
 // =====================================================
-const char* MQTT_BROKER = "broker.emqx.io";
-const uint16_t MQTT_PORT = 1883;
-
-const char* TOPIC_TELEMETRY = "coldstorage/room1/telemetry";
-const char* TOPIC_COMMAND   = "coldstorage/room1/command";
-const char* TOPIC_STATUS    = "coldstorage/room1/status";
-const char* TOPIC_ACK       = "coldstorage/room1/command/ack";
-
-WiFiClient wifiClient;
-PubSubClient mqttClient(wifiClient);
-String mqttClientId;
+#include "FrostlinePublisher.h"
 
 const unsigned long WIFI_RETRY_MS         = 10000UL;
-const unsigned long MQTT_RETRY_MS         = 5000UL;
 const unsigned long TELEMETRY_INTERVAL_MS = 5000UL;
 
 unsigned long lastWiFiAttempt      = 0;
-unsigned long lastMQTTAttempt      = 0;
 unsigned long lastTelemetryPublish = 0;
 
 // =====================================================
@@ -352,7 +340,7 @@ void syncAlarmDisplay(bool forceUpdate = false) {
 }
 
 void updateMQTTIcon() {
-  int currentState = mqttClient.connected() ? 1 : 0;
+  int currentState = frostline::online.load() ? 1 : 0;
   if (currentState != lastDisplayedMQTTState) {
     dwinWriteVP(VP_MQTT_ICON, currentState);
     lastDisplayedMQTTState = currentState;
@@ -864,40 +852,6 @@ void dwinTask() {
 // =====================================================
 // 16. MQTT & WIFI TASKS
 // =====================================================
-void publishCommandAck(const char* action, bool success) {
-  if (!mqttClient.connected()) return;
-  StaticJsonDocument<256> ackDoc;
-  ackDoc["action"]           = action;
-  ackDoc["success"]          = success;
-  ackDoc["applied_setpoint"] = appliedSetpoint;
-  ackDoc["alarm_state"]      = (int)alarmState;
-  ackDoc["alarm_text"]       = effectiveAlarmDisplayText();
-  ackDoc["door_status"]      = doorDisplayText();
-  ackDoc["door_alarm"]       = doorAlarmActive;
-  ackDoc["door_alarm_acknowledged"] = doorAlarmAcknowledged;
-  ackDoc["cooling_mode"]     = coolingModeName(activeCoolingMode);
-
-  char buffer[256];
-  size_t len = serializeJson(ackDoc, buffer, sizeof(buffer));
-  mqttClient.publish(TOPIC_ACK, buffer, len);
-}
-
-void mqttCallback(char* topic, byte* payload, unsigned int length) {
-  StaticJsonDocument<256> doc;
-  if (deserializeJson(doc, payload, length)) return;
-
-  if (doc.containsKey("setpoint_c")) {
-    float newSetpoint = doc["setpoint_c"];
-    bool valid = (!isnan(newSetpoint) && newSetpoint >= -55.0 && newSetpoint <= 125.0);
-    if (valid) applySetpoint(newSetpoint);
-    publishCommandAck("setpoint_c", valid);
-  }
-  if (doc.containsKey("alarm_ack") && doc["alarm_ack"].as<bool>()) {
-    acknowledgeAlarm();
-    publishCommandAck("alarm_ack", true);
-  }
-}
-
 void wifiTask() {
   if (WiFi.status() == WL_CONNECTED) return;
   if (millis() - lastWiFiAttempt < WIFI_RETRY_MS) return;
@@ -908,56 +862,12 @@ void wifiTask() {
   WiFi.begin(storedSSID.c_str(), storedPass.c_str());
 }
 
-void mqttTask() {
-  if (WiFi.status() != WL_CONNECTED || mqttClient.connected()) return;
-  if (millis() - lastMQTTAttempt < MQTT_RETRY_MS) return;
-
-  lastMQTTAttempt = millis();
-  Serial.println("[MQTT] Connecting...");
-  if (mqttClient.connect(mqttClientId.c_str(), TOPIC_STATUS, 0, true, "offline")) {
-    Serial.println("[MQTT] Connected");
-    mqttClient.publish(TOPIC_STATUS, "online", true);
-    mqttClient.subscribe(TOPIC_COMMAND);
-  }
-}
-
 void telemetryTask() {
-  if (!mqttClient.connected()) return;
   if (millis() - lastTelemetryPublish < TELEMETRY_INTERVAL_MS) return;
-
   lastTelemetryPublish = millis();
-  StaticJsonDocument<512> doc;
-
-  if (sensorValid && !isnan(actualTemperature)) doc["actual_temp"] = actualTemperature;
-  else doc["actual_temp"] = nullptr;
-
-  doc["requested_setpoint"] = requestedSetpoint;
-  doc["applied_setpoint"]   = appliedSetpoint;
-  doc["upper_threshold"]    = upperThreshold();
-  doc["lower_threshold"]    = lowerThreshold();
-  doc["setpoint_reached"]   = isSetpointReached();
-  doc["alarm_state"]        = (int)alarmState;
-  doc["alarm_text"]         = effectiveAlarmDisplayText();
-  doc["door_status"]        = doorDisplayText();
-  doc["door_alarm"]         = doorAlarmActive;
-  doc["door_alarm_acknowledged"] = doorAlarmAcknowledged;
-  doc["cooling_mode"]       = coolingModeName(activeCoolingMode);
-  doc["cooling_mode_value"] = activeCoolingMode;
-  doc["mqtt_connected"]     = mqttClient.connected();
-  doc["fix_setpoint"]       = fixSetpointLatched;
-  doc["ack_timer_active"]   = ackTimerActive;
-  doc["alarm_delay_active"] = alarmTimerActive;
-
-  if (ackTimerActive) {
-    unsigned long elapsed = millis() - ackStartTime;
-    doc["ack_remaining_seconds"] = (elapsed >= ACK_TIMEOUT_MS) ? 0 : (ACK_TIMEOUT_MS - elapsed) / 1000;
-  } else {
-    doc["ack_remaining_seconds"] = 0;
-  }
-
-  char output[512];
-  size_t outputLength = serializeJson(doc, output, sizeof(output));
-  mqttClient.publish(TOPIC_TELEMETRY, output, outputLength);
+  const bool fault = alarmState == SENSOR_FAULT || alarmState == SENSOR_STALE;
+  frostline::sample(sensorValid && !fault ? actualTemperature : NAN,
+                    fault || alarmState == TEMPERATURE_ISSUE || doorAlarmActive);
 }
 
 // =====================================================
@@ -1049,17 +959,6 @@ void setup() {
   // Start WebServer (Dashboard at / , Wi-Fi Settings at /wifi)
   setupWebServer();
 
-  // Unique MQTT Client ID
-  uint64_t chipId = ESP.getEfuseMac();
-  char idBuffer[40];
-  snprintf(idBuffer, sizeof(idBuffer), "coldstorage_room1_%04X%08X",
-           (uint16_t)(chipId >> 32), (uint32_t)chipId);
-  mqttClientId = String(idBuffer);
-
-  mqttClient.setServer(MQTT_BROKER, MQTT_PORT);
-  mqttClient.setCallback(mqttCallback);
-  mqttClient.setBufferSize(512);
-
   lastDisplayedMQTTState = -1;
   updateMQTTIcon();
 }
@@ -1071,8 +970,6 @@ void loop() {
   sensorTask();
   alarmTask();
   wifiTask();
-  mqttTask();
-  mqttClient.loop();
   updateMQTTIcon();
   telemetryTask();
 }
